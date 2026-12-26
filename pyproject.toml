@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "clipnet"
-version = "0.2.3"
+version = "0.3.0"
 description = "CLIPNET is an ensembled convolutional neural network for predicting transcription initiation from DNA sequence at single nucleotide resolution."
 readme = "README.md"
 authors = [{ name = "Adam He", email = "adamyhe@gmail.com" }]
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">= 3.9"
+requires-python = ">= 3.9, < 3.11"
 dependencies = [
     "gputil",
     "h5py",
@@ -40,8 +40,6 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 
@@ -49,6 +47,7 @@ classifiers = [
 Homepage = "https://github.com/danko-lab/clipnet"
 Repository = "https://github.com/danko-lab/clipnet"
 Issues = "https://github.com/danko-lab/clipnet/issues"
+Paper = "https://doi.org/10.1038/s41588-026-02865-8"
 
 [project.scripts]
 clipnet = "clipnet.cli:cli"
@@ -61,6 +60,7 @@ include = [
     "/clipnet",
     "/data/data_fold_assignments.csv",
     "/data/test.fa",
+    "/CITATION.cff",
     "/LICENSE",
     "/README.md",
     "/pyproject.toml",

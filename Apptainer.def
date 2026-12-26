@@ -1,0 +1,94 @@
+Bootstrap: docker
+From: ghcr.io/astral-sh/uv:python3.10-bookworm-slim
+
+%labels
+    Author Adam Y. He <adamyhe@gmail.com>
+    Source https://github.com/Danko-Lab/clipnet
+    Paper https://doi.org/10.1038/s41588-026-02865-8
+    Description Reproducible archival Apptainer container for CLIPNET (TensorFlow 2.14 / Python 3.10)
+
+%files
+    pyproject.toml /opt/clipnet/pyproject.toml
+    uv.lock /opt/clipnet/uv.lock
+    README.md /opt/clipnet/README.md
+    LICENSE /opt/clipnet/LICENSE
+    clipnet /opt/clipnet/clipnet
+    data/test.fa /opt/clipnet/data/test.fa
+
+%environment
+    export PATH="/opt/clipnet/.venv/bin:${PATH}"
+    export CLIPNET_CACHE_DIR="/opt/clipnet/cache"
+    export TF_CPP_MIN_LOG_LEVEL="2"
+    # Expose CUDA/cuDNN/TensorRT/NVRTC shared libraries bundled by tensorflow[and-cuda]
+    for libdir in \
+        /opt/clipnet/.venv/lib/python3.10/site-packages/nvidia/*/lib \
+        /opt/clipnet/.venv/lib/python3.10/site-packages/tensorrt_libs
+    do
+        if [ -d "${libdir}" ]; then
+            export LD_LIBRARY_PATH="${libdir}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+        fi
+    done
+    # On WSL2, prepend /usr/lib/wsl/lib when bind-mounted (-B /usr/lib/wsl:/usr/lib/wsl)
+    if [ -d /usr/lib/wsl/lib ]; then
+        export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+    fi
+
+%post
+    set -eu
+    cd /opt/clipnet
+
+    # Install exact locked environment reproducibly with uv (no wheel cache kept in image)
+    export UV_NO_CACHE=1
+    export UV_COMPILE_BYTECODE=1
+    export UV_LINK_MODE=copy
+    uv sync --frozen --no-dev --python 3.10
+
+    # tensorflow[and-cuda]==2.14.1 omits nvidia-cuda-nvrtc-cu11, which cuDNN 8
+    # dlopens as libnvrtc.so when JIT-compiling kernels on newer GPUs.
+    uv pip install --python /opt/clipnet/.venv/bin/python nvidia-cuda-nvrtc-cu11==11.8.89
+    nvrtc_dir="/opt/clipnet/.venv/lib/python3.10/site-packages/nvidia/cuda_nvrtc/lib"
+    if [ -f "${nvrtc_dir}/libnvrtc.so.11.2" ] && [ ! -e "${nvrtc_dir}/libnvrtc.so" ]; then
+        ln -s libnvrtc.so.11.2 "${nvrtc_dir}/libnvrtc.so"
+    fi
+
+    # Pre-fetch the 9 pretrained CLIPNET model folds from Hugging Face so the
+    # resulting .sif archive is completely self-contained and works offline.
+    # (Comment out the two lines below to build a smaller image without weights.)
+    export CLIPNET_CACHE_DIR="/opt/clipnet/cache"
+    /opt/clipnet/.venv/bin/python -c "import clipnet; clipnet.download_models(silence=True)"
+
+    # Ensure the virtualenv and cached weights are readable by unprivileged users
+    chmod -R a+rX /opt/clipnet
+
+%test
+    set -eu
+    clipnet -h >/dev/null
+    cp /opt/clipnet/data/test.fa /tmp/clipnet_test.fa
+    clipnet predict -f /tmp/clipnet_test.fa -o /tmp/clipnet_test.npz -g -1
+    /opt/clipnet/.venv/bin/python -c "
+import numpy as np
+d = np.load('/tmp/clipnet_test.npz')
+assert d['arr_0'].shape == (5, 1000) and np.isfinite(d['arr_0']).all()
+assert d['arr_1'].shape == (5, 1) and np.isfinite(d['arr_1']).all()
+"
+    rm -f /tmp/clipnet_test.fa /tmp/clipnet_test.fa.fxi /tmp/clipnet_test.npz
+
+%runscript
+    exec clipnet "$@"
+
+%help
+    Reproducible archival Apptainer container for CLIPNET (TensorFlow 2.14, Python 3.10)
+    with pretrained model weights from https://huggingface.co/adamyhe/clipnet baked in.
+
+    Build:
+      apptainer build --fakeroot clipnet.sif Apptainer.def
+
+    Usage:
+      # Predict on GPU using the baked-in pretrained ensemble:
+      apptainer run --nv clipnet.sif predict -f sequences.fa -o predictions.npz -v
+
+      # Predict on CPU:
+      apptainer run clipnet.sif predict -f sequences.fa -o predictions.npz -g -1 -v
+
+      # Use custom or fine-tuned local model weights:
+      apptainer run --nv clipnet.sif predict -f sequences.fa -o predictions.npz -m /path/to/models -v

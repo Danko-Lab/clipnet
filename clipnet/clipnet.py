@@ -24,7 +24,7 @@ import tqdm
 from tensorflow.keras.callbacks import CSVLogger
 from tqdm.keras import TqdmCallback
 
-from . import cgen
+from . import cgen, models
 from . import rnn_v10 as nn
 
 
@@ -258,33 +258,41 @@ class CLIPNET:
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
     def construct_ensemble(
-        self, model_dir="./ensemble_models", outputs=2, silence=False
+        self, model_dir=None, outputs=2, silence=False
     ):
         """
         Constructs an ensemble of models. Model ensembling is done by averaging the
-        tracks and quantities of each model in the ensemble.
+        tracks and quantities of each model in the ensemble. If ``model_dir`` is None
+        or a Hugging Face repo ID (e.g. ``"adamyhe/clipnet"`` or ``"hf://owner/repo"``),
+        pretrained weights are automatically downloaded and cached locally.
         """
 
-        model_fps = list(Path(model_dir).glob("fold_*.h5")) + list(
-            Path(model_dir).glob("fold_*.hdf5")
+        model_dir = models.resolve_model_path(model_dir, silence=silence)
+        model_fps = sorted(
+            list(Path(model_dir).glob("fold_*.h5"))
+            + list(Path(model_dir).glob("fold_*.hdf5"))
         )
-        models = [
+        if not model_fps:
+            raise FileNotFoundError(
+                f"No model files matching 'fold_*.h5' or 'fold_*.hdf5' found in {model_dir}."
+            )
+        models_list = [
             tf.keras.models.load_model(model_fp, compile=False)
             for model_fp in tqdm.tqdm(model_fps, desc="Loading models", disable=silence)
         ]
-        for i in range(len(models)):
-            models[i]._name = f"model_{i}"
-        inputs = models[0].input
+        for i in range(len(models_list)):
+            models_list[i]._name = f"model_{i}"
+        inputs = models_list[0].input
         if outputs == 2:
-            tracks = [models[i](inputs)[0] for i in range(len(models))]
-            quantities = [models[i](inputs)[1] for i in range(len(models))]
+            tracks = [models_list[i](inputs)[0] for i in range(len(models_list))]
+            quantities = [models_list[i](inputs)[1] for i in range(len(models_list))]
             outputs = [
                 tf.keras.layers.Average()(tracks),
                 tf.keras.layers.Average()(quantities),
             ]
         elif outputs == 1:
             outputs = tf.keras.layers.Average()(
-                [models[i](inputs) for i in range(len(models))]
+                [models_list[i](inputs) for i in range(len(models_list))]
             )
         else:
             raise ValueError(f"Invalid number of outputs: {outputs}. Must be 1 or 2.")
@@ -316,6 +324,7 @@ class CLIPNET:
         else:
             sequence = utils.get_twohot_fasta_sequences(fasta_fp, silence=silence)
         X = utils.rc_twohot_het(sequence) if reverse_complement else sequence
+        model_fp = models.resolve_model_path(model_fp, silence=silence)
         if os.path.isdir(model_fp):
             model = self.construct_ensemble(model_fp, outputs=outputs, silence=silence)
         else:
