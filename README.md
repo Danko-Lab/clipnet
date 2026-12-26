@@ -13,10 +13,6 @@ CLIPNET (Convolutionally Learned, Initiation-Predicting NETwork) is an ensembled
 > [!NOTE]
 > This TensorFlow repository is now in **maintenance mode**. Active development has moved to the PyTorch implementation in [PersonalBPNet](https://github.com/adamyhe/PersonalBPNet/), which provides both a port of the original CLIPNET TensorFlow weights to PyTorch and a from-scratch PyTorch reimplementation with a 2114 bp context length. We recommend using [PersonalBPNet](https://github.com/adamyhe/PersonalBPNet/) for new projects; the instructions below (including a [reproducible Apptainer container](#reproducible-apptainer-container)) are preserved for working with the reference TensorFlow implementation.
 
-## CODE REFACTORING NOTICE
-
-I have significantly altered the structure of this code base since its original release with the preprint. The new CLIPNET package should be significantly easier to use (`pip` installable, with clearer CLI and API). To access the code as it was prior to this refactoring, please check out the (unmaintained) [`deprecated`](https://github.com/Danko-Lab/clipnet/tree/deprecated) branch.
-
 ## Installation
 
 Because CLIPNET depends on TensorFlow 2.14 (`tensorflow[and-cuda]>=2.14.0,<2.15.0`, whose `tensorrt==8.5.3.1` dependency only ships wheels up to Python 3.10), **Python 3.9 or 3.10 is required**.
@@ -229,3 +225,7 @@ If you use CLIPNET in your research, please cite:
   doi={10.1038/s41588-026-02865-8}
 }
 ```
+
+## Legacy code
+
+The structure of this code base was significantly refactored after its initial preprint release into the `pip`-installable package above. To access the code as it existed prior to that refactoring, check out the unmaintained [`deprecated`](https://github.com/Danko-Lab/clipnet/tree/deprecated) branch.
