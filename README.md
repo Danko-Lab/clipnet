@@ -2,8 +2,8 @@
 
 [![PyPI](https://img.shields.io/pypi/v/clipnet)](https://pypi.org/project/clipnet/)
 [![PyPI Downloads](https://static.pepy.tech/personalized-badge/clipnet?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/clipnet)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.10408622.svg)](https://doi.org/10.5281/zenodo.10408622)
 [![Weights](https://img.shields.io/badge/%F0%9F%A4%97-Weights-yellow)](https://huggingface.co/adamyhe/clipnet)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.10408622.svg)](https://doi.org/10.5281/zenodo.10408622)
 [![Nature Genetics](https://img.shields.io/badge/Nature%20Genetics-10.1038%2Fs41588--026--02865--8-blue)](https://doi.org/10.1038/s41588-026-02865-8)
 
 CLIPNET (Convolutionally Learned, Initiation-Predicting NETwork) is an ensembled convolutional neural network that predicts transcription initiation from DNA sequence at single nucleotide resolution. We describe CLIPNET in our [*Nature Genetics* paper](https://doi.org/10.1038/s41588-026-02865-8). This repository contains code for working with CLIPNET, namely for generating predictions and feature interpretations and performing *in silico* mutagenesis scans. To reproduce the figures in our paper, please see the [clipnet_paper GitHub repo](https://github.com/Danko-Lab/clipnet_paper/).
@@ -22,8 +22,10 @@ Because CLIPNET depends on TensorFlow 2.14 (`tensorflow[and-cuda]>=2.14.0,<2.15.
 [uv](https://docs.astral.sh/uv/) handles Python 3.10 provisioning and fast virtual environment setup automatically:
 
 ```bash
-# Install directly as an isolated CLI tool (from GitHub or PyPI):
-uv tool install --python 3.10 git+https://github.com/Danko-Lab/clipnet.git
+# Install directly as an isolated CLI tool from PyPI:
+uv tool install --python 3.10 clipnet
+# Or from source:
+# uv tool install --python 3.10 git+https://github.com/Danko-Lab/clipnet.git
 
 # Or clone and install the exact locked environment:
 git clone https://github.com/Danko-Lab/clipnet.git
