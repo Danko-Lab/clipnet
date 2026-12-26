@@ -19,7 +19,7 @@ silence_tensorflow()
 import shap
 import tensorflow as tf
 
-from . import attribute, clipnet, epistasis, ism_shuffle
+from . import attribute, clipnet, epistasis, ism_shuffle, models
 
 # This may be needed to fix certain version incompatibilities
 shap.explainers._deep.deep_tf.op_handlers["AddV2"] = (
@@ -67,8 +67,11 @@ def cli():
         "-m",
         "--model_fp",
         type=str,
-        required=True,
-        help="Path to directory containing model files or file path to single model file. "
+        default=None,
+        help="Path to directory containing model files, path to a single model file, "
+        "or a Hugging Face repo ID (e.g. 'adamyhe/clipnet' or 'hf://owner/repo'). "
+        "If omitted, pretrained CLIPNET models are automatically downloaded from "
+        "Hugging Face (adamyhe/clipnet) and cached locally. "
         "If a directory is provided, will calculate predictions or attributions as the "
         "average across all models in the directory.",
     )
@@ -250,6 +253,9 @@ def cli():
 
     # MAIN CODE ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+    # Resolve local model path or auto-fetch pretrained weights from Hugging Face
+    model_fp = models.resolve_model_path(args.model_fp, silence=not args.verbose)
+
     # Set correct device
     nn = (
         clipnet.CLIPNET(n_gpus=1, use_specific_gpu=args.gpu)
@@ -261,7 +267,7 @@ def cli():
 
     if args.cmd == "predict":
         ensemble_predictions = nn.predict_on_fasta(
-            model_fp=args.model_fp,
+            model_fp=model_fp,
             fasta_fp=args.fasta_fp,
             outputs=args.n_outputs,
             low_mem=True,
@@ -293,12 +299,13 @@ def cli():
                 contrib = attribute.profile_contrib
 
         # Create explainers
-        if os.path.isdir(args.model_fp):
-            model_names = list(glob.glob(os.path.join(args.model_fp, "*.h5"))) + list(
-                glob.glob(os.path.join(args.model_fp, "*.hdf5"))
+        if os.path.isdir(model_fp):
+            model_names = sorted(
+                list(glob.glob(os.path.join(model_fp, "*.h5")))
+                + list(glob.glob(os.path.join(model_fp, "*.hdf5")))
             )
         else:
-            model_names = [args.model_fp]
+            model_names = [model_fp]
         explainers = attribute.create_explainers(
             model_fps=model_names,
             twohot_background=twohot_background,
@@ -334,10 +341,10 @@ def cli():
 
     elif args.cmd == "ism_shuffle":
         # Load models and sequences
-        if os.path.isdir(args.model_fp):
-            model = nn.construct_ensemble(args.model_fp, silence=not args.verbose)
+        if os.path.isdir(model_fp):
+            model = nn.construct_ensemble(model_fp, silence=not args.verbose)
         else:
-            model = tf.keras.models.load_model(args.model_fp, compile=False)
+            model = tf.keras.models.load_model(model_fp, compile=False)
         sequences = pyfastx.Fasta(args.fasta_fp)
 
         # Calculate ISM shuffle
@@ -379,12 +386,13 @@ def cli():
                 contrib = attribute.profile_contrib
 
         # Create explainers
-        if os.path.isdir(args.model_fp):
-            model_names = list(glob.glob(os.path.join(args.model_fp, "*.h5"))) + list(
-                glob.glob(os.path.join(args.model_fp, "*.hdf5"))
+        if os.path.isdir(model_fp):
+            model_names = sorted(
+                list(glob.glob(os.path.join(model_fp, "*.h5")))
+                + list(glob.glob(os.path.join(model_fp, "*.hdf5")))
             )
         else:
-            model_names = [args.model_fp]
+            model_names = [model_fp]
         explainers = attribute.create_explainers(
             model_fps=model_names,
             twohot_background=twohot_background,
@@ -417,7 +425,7 @@ def cli():
     # TSS PWM ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
     elif args.cmd == "tss_pwm":
-        tss = nn.compute_tss_pwm(args.model_fp, args.fasta_fp, window=args.pwm_window)
+        tss = nn.compute_tss_pwm(model_fp, args.fasta_fp, window=args.pwm_window)
         file_ext = os.path.splitext(args.output_fp)[-1].strip(".")
         seqlogo.seqlogo(tss, format=file_ext, filename=args.output_fp, size="medium")
 

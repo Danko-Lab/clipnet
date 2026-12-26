@@ -2,13 +2,15 @@
 
 [![PyPI](https://img.shields.io/pypi/v/clipnet)](https://pypi.org/project/clipnet/)
 [![PyPI Downloads](https://static.pepy.tech/personalized-badge/clipnet?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/clipnet)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.10408623.svg)](https://doi.org/10.5281/zenodo.10408623)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.10408622.svg)](https://doi.org/10.5281/zenodo.10408622)
+[![Nature Genetics](https://img.shields.io/badge/Nature%20Genetics-10.1038%2Fs41588--026--02865--8-blue)](https://doi.org/10.1038/s41588-026-02865-8)
 
-CLIPNET (Convolutionally Learned, Initiation-Predicting NETwork) is an ensembled convolutional neural network that predicts transcription initiation from DNA sequence at single nucleotide resolution. We describe CLIPNET in our [preprint](https://www.biorxiv.org/content/10.1101/2024.03.13.583868) on bioRxiv. This repository contains code for working with CLIPNET, namely for generating predictions and feature interpretations and performing *in silico* mutagenesis scans. To reproduce the figures in our paper, please see the [clipnet_paper GitHub repo](https://github.com/Danko-Lab/clipnet_paper/).
+CLIPNET (Convolutionally Learned, Initiation-Predicting NETwork) is an ensembled convolutional neural network that predicts transcription initiation from DNA sequence at single nucleotide resolution. We describe CLIPNET in our [*Nature Genetics* paper](https://doi.org/10.1038/s41588-026-02865-8). This repository contains code for working with CLIPNET, namely for generating predictions and feature interpretations and performing *in silico* mutagenesis scans. To reproduce the figures in our paper, please see the [clipnet_paper GitHub repo](https://github.com/Danko-Lab/clipnet_paper/).
 
-## PyTorch reimplementation and port
+## Maintenance notice & PyTorch implementation
 
-Code to port the TensorFlow models to PyTorch is available as part of [PersonalBPNet](https://github.com/adamyhe/PersonalBPNet/), which also includes a from-scratch reimplementation of CLIPNET in PyTorch with a context length of 2114 bp. The below instructions are for working with CLIPNET in TensorFlow.
+> [!NOTE]
+> This TensorFlow repository is now in **maintenance mode**. Active development has moved to the PyTorch implementation in [PersonalBPNet](https://github.com/adamyhe/PersonalBPNet/), which provides both a port of the original CLIPNET TensorFlow weights to PyTorch and a from-scratch PyTorch reimplementation with a 2114 bp context length. We recommend using [PersonalBPNet](https://github.com/adamyhe/PersonalBPNet/) for new projects; the instructions below (including a [reproducible Apptainer container](#reproducible-apptainer-container)) are preserved for working with the reference TensorFlow implementation.
 
 ## CODE REFACTORING NOTICE
 
@@ -16,17 +18,29 @@ I have significantly altered the structure of this code base since its original 
 
 ## Installation
 
-To install CLIPNET, we recommend creating an isolated environment. For example, with conda/mamba:
+Because CLIPNET depends on TensorFlow 2.14 (`tensorflow[and-cuda]>=2.14.0,<2.15.0`, whose `tensorrt==8.5.3.1` dependency only ships wheels up to Python 3.10), **Python 3.9 or 3.10 is required**.
+
+### With `uv` (recommended)
+
+[uv](https://docs.astral.sh/uv/) handles Python 3.10 provisioning and fast virtual environment setup automatically:
 
 ```bash
-mamba create -n clipnet -c conda-forge python~=3.9
-mamba activate clipnet
+# Install directly as an isolated CLI tool (from GitHub or PyPI):
+uv tool install --python 3.10 git+https://github.com/Danko-Lab/clipnet.git
+
+# Or clone and install the exact locked environment:
+git clone https://github.com/Danko-Lab/clipnet.git
+cd clipnet
+uv sync --frozen
+uv run clipnet -h
 ```
 
-Then install with pip:
+### With conda/mamba + pip
 
 ```bash
-# From PyPI
+mamba create -n clipnet -c conda-forge python=3.10
+mamba activate clipnet
+# From PyPI:
 pip install clipnet
 # Or from source:
 pip install git+https://github.com/Danko-Lab/clipnet.git
@@ -34,18 +48,52 @@ pip install git+https://github.com/Danko-Lab/clipnet.git
 
 You may need to configure your CUDA/cudatoolkit/cudnn paths to get GPU support working. See the [tensorflow documentation](https://www.tensorflow.org/install/gpu) for more information.
 
-## Download models
+### Reproducible Apptainer container
 
-Pretrained CLIPNET models are available on [Zenodo](https://zenodo.org/doi/10.5281/zenodo.10408622).
+A prebuilt archival `clipnet.sif` image (containing the exact locked Python 3.10 / TensorFlow 2.14 environment and all 9 pretrained model folds for offline reproducibility) is archived on [Zenodo](https://doi.org/10.5281/zenodo.10408622) alongside the model weights, or can be rebuilt directly from [`Apptainer.def`](Apptainer.def):
 
 ```bash
+# Build the container from source (requires Apptainer on Linux / HPC):
+apptainer build --fakeroot clipnet.sif Apptainer.def
+
+# Run predictions on GPU (no model download needed at runtime):
+apptainer run --nv clipnet.sif predict -f data/test.fa -o test_predictions.npz -v
+
+# On WSL2, bind /usr/lib/wsl instead of --nv for GPU access:
+apptainer run -B /usr/lib/wsl:/usr/lib/wsl clipnet.sif predict -f data/test.fa -o test_predictions.npz -v
+```
+
+## Download models
+
+Pretrained CLIPNET models are hosted on [Hugging Face](https://huggingface.co/adamyhe/clipnet) and archived on [Zenodo](https://zenodo.org/doi/10.5281/zenodo.10408622).
+
+### Automatic download (default)
+
+Both the CLI and Python API will automatically download and cache the 9 pretrained model folds from [Hugging Face](https://huggingface.co/adamyhe/clipnet) when no local model path is provided (no extra dependencies required). Models are cached in `~/.cache/clipnet` by default (override with the `CLIPNET_CACHE_DIR` environment variable).
+
+### Manual download
+
+To download the models manually (for example, on an offline compute node), fetch them from Hugging Face:
+
+```bash
+# Using the Hugging Face CLI:
+hf download adamyhe/clipnet --local-dir clipnet_models/
+
+# Or directly with wget:
 mkdir -p clipnet_models/
-for fold in {1..9};
-do wget https://zenodo.org/records/10408623/files/fold_${fold}.h5 -P clipnet_models/;
+for fold in {1..9}; do
+    wget https://huggingface.co/adamyhe/clipnet/resolve/main/fold_${fold}.h5 -P clipnet_models/
 done
 ```
 
-Alternatively, they can be accessed via [HuggingFace](https://huggingface.co/adamyhe/clipnet).
+Alternatively, the weights are archived on [Zenodo](https://zenodo.org/doi/10.5281/zenodo.10408622):
+
+```bash
+mkdir -p clipnet_models/
+for fold in {1..9}; do
+    wget https://zenodo.org/records/10408623/files/fold_${fold}.h5 -P clipnet_models/
+done
+```
 
 ## Usage
 
@@ -81,7 +129,7 @@ The `predict` command can be used to generate predictions:
 clipnet predict -f data/test.fa -o data/test_predictions.npz -m clipnet_models/ -v
 ```
 
-The `-m` flag should be used to specify either a path to the directory containing the CLIPNET models (in which case the averaged predictions across all model replicates will be returned) or a specific model path (in which case only the predictions of that model will be returned).
+The `-m` flag is optional: omit it (or pass `-m adamyhe/clipnet`) to automatically download and cache the pretrained ensemble from Hugging Face. Alternatively, pass a path to a local directory containing model files (returns averaged predictions across all model replicates) or a specific `.h5`/`.hdf5` model file (returns predictions from that single model).
 
 To input individualized sequences, heterozygous positions should be represented using the IUPAC ambiguity codes R (A/G), Y (C/T), S (C/G), W (A/T), K (G/T), M (A/C).
 
@@ -154,13 +202,29 @@ nn = tf.keras.models.load_model("clipnet_models/fold_1.h5", compile=False)
 The model ensemble is constructed by averaging track and quantity outputs across all 9 model folds. To make this easy, we've provided a simple API in the `clipnet.clipnet.CLIPNET` class for doing this. Moreover, to make reading fasta files into the correct format easier, we've provided the helper function `clipnet.utils.get_twohot_fasta_sequences`. For example:
 
 ```python
-import sys
 from clipnet.clipnet import CLIPNET
 from clipnet.utils import get_twohot_fasta_sequences
 
 nn = CLIPNET()
-ensemble = nn.construct_ensemble("clipnet_models/")
+# Auto-fetches pretrained weights from Hugging Face (or pass a local dir, e.g. "clipnet_models/")
+ensemble = nn.construct_ensemble()
 seqs = get_twohot_fasta_sequences("data/test.fa")
 
 predictions = ensemble.predict(seqs)
+```
+
+## Citation
+
+If you use CLIPNET in your research, please cite:
+
+> He, A. Y. & Danko, C. G. Dissection of core promoter syntax through single-nucleotide-resolution modeling of transcription initiation. *Nature Genetics* (2026). https://doi.org/10.1038/s41588-026-02865-8
+
+```bibtex
+@article{He2026-CLIPNET,
+  title={Dissection of core promoter syntax through single-nucleotide-resolution modeling of transcription initiation},
+  author={He, Adam Y. and Danko, Charles G.},
+  journal={Nature Genetics},
+  year={2026},
+  doi={10.1038/s41588-026-02865-8}
+}
 ```

@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use CLIPNET in your research, please cite our Nature Genetics paper."
+title: "CLIPNET"
+type: software
+authors:
+  - family-names: "He"
+    given-names: "Adam Y."
+  - family-names: "Danko"
+    given-names: "Charles G."
+repository-code: "https://github.com/Danko-Lab/clipnet"
+license: MIT
+preferred-citation:
+  type: article
+  title: "Dissection of core promoter syntax through single-nucleotide-resolution modeling of transcription initiation"
+  authors:
+    - family-names: "He"
+      given-names: "Adam Y."
+    - family-names: "Danko"
+      given-names: "Charles G."
+  journal: "Nature Genetics"
+  year: 2026
+  doi: "10.1038/s41588-026-02865-8"
