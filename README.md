@@ -22,10 +22,13 @@ Because CLIPNET depends on TensorFlow 2.14 (`tensorflow[and-cuda]>=2.14.0,<2.15.
 [uv](https://docs.astral.sh/uv/) handles Python 3.10 provisioning and fast virtual environment setup automatically:
 
 ```bash
-# Install directly as an isolated CLI tool from PyPI:
-uv tool install --python 3.10 clipnet
-# Or from source:
-# uv tool install --python 3.10 git+https://github.com/Danko-Lab/clipnet.git
+# Create a virtual environment (for both CLI and Python API):
+uv venv --python 3.10
+source .venv/bin/activate
+uv pip install "clipnet>=0.3.0"
+
+# Or install as an isolated CLI-only tool:
+uv tool install "clipnet>=0.3.0"
 
 # Or clone and install the exact locked environment:
 git clone https://github.com/Danko-Lab/clipnet.git
