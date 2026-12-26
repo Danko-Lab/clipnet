@@ -27,8 +27,8 @@ uv venv --python 3.10
 source .venv/bin/activate
 uv pip install "clipnet>=0.3.0"
 
-# Or install as an isolated CLI-only tool:
-uv tool install "clipnet>=0.3.0"
+# Or add to an existing Python 3.9–3.10 uv project:
+uv add "clipnet>=0.3.0"
 
 # Or clone and install the exact locked environment:
 git clone https://github.com/Danko-Lab/clipnet.git
